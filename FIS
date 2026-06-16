@@ -1,0 +1,302 @@
+from PyQt5.QtWidgets import *
+from PyQt5.uic import loadUi
+from PyQt5 import QtCore, QtGui
+from matplotlib.backends.backend_qt5agg import (NavigationToolbar2QT as NavigationToolbar)
+import numpy as np
+import random
+import os
+import matplotlib.pyplot as plt
+def GratingLine(theta_m_deg, m=1, NA=0.75, a_um=1, n=1):
+    lam_um = ((NA / n) - np.sin(np.deg2rad(theta_m_deg))) * a_um / m
+    return lam_um
+def parseLogFileIR(logfile):
+    import re
+    with open(logfile, 'r') as f:
+        f.readline()
+        s = f.readline()
+        p = re.compile('Totoal-spatial-points: (\d+)');
+        m = p.match(s)
+        print(m)
+        Npoints = int(m[1])
+        s = f.readline()
+        p = re.compile('Spatial-Resolution\(mm\): ([\d\.]+)');
+        m = p.match(s)
+        print(m)
+        print(m[1])
+        spatial_resolution = m[1]
+        s = f.readline()
+        p = re.compile('Initial-Position(mm): ([\d\.]+),([\d\.]+)');
+        m = p.match(s)
+        print(m)
+        print(m[1])
+        init_pos = (m[1], m[2])
+        print(Npoints)
+        print(spatial_resolution, init_pos)
+    return
+def import_grating_measurement():
+    return
+def import_HR4Pro_data():
+    print('import_HR4Pro_data() called.')
+    datadir = r'C:\Users\FIS-user\OneDrive\Desktop\Measurements\Grating1800_Mag60x_FIS\scan-3-8mm'
+    N = 20 + 1
+    offset2 = 28
+    offset = 0
+    print(f'N : {N}')
+    data = []
+    for idx in range(N):
+        "HR4P06921__1__12-09-19-824.txt"
+        "sample_HR4P06921__0__00003"
+        name = f"sample_HR4P06921__{idx + offset}__{idx + offset2 + offset:05d}.txt"
+        fullpath = os.path.join(datadir, name)
+        print(fullpath)
+        print(name, os.path.exists(fullpath))
+        wvl_list = []
+        intensity_list = []
+        with open(fullpath) as f:
+            for i in range(14):
+                f.readline()
+            for line in f:
+                wvl, intensity = line.split()
+                wvl = float(wvl)
+                intensity = float(intensity)
+                wvl_list.append(wvl)
+                intensity_list.append(intensity)
+        data.append(intensity_list)
+    print(len(data))
+    print(len(wvl_list))
+    data2 = np.array(data)
+    wvl_list = np.array(wvl_list)
+    angles = np.arange(-45, 45 + 1, 5)  # in 5 degree steps
+    angles = np.linspace(-45, 45, N)
+    return (angles, wvl_list, data2)
+def import_HR4Pro_data_2(datadir, offset1=0, offset2=28, N=21):
+    print('import_HR4Pro_data_2() called.')
+    print(f'N : {N}')
+    data = []
+    for idx in range(N):
+        "HR4P06921__1__12-09-19-824.txt"
+        "sample_HR4P06921__0__00003"
+        name = f"sample_HR4P06921__{idx + offset1}__{idx + offset2 + offset1:05d}.txt"
+        fullpath = os.path.join(datadir, name)
+        print(name, os.path.exists(fullpath))
+        wvl_list = []
+        intensity_list = []
+        with open(fullpath) as f:
+            for i in range(14):
+                f.readline()
+            for line in f:
+                wvl, intensity = line.split()
+                wvl = float(wvl)
+                intensity = float(intensity)
+                wvl_list.append(wvl)
+                intensity_list.append(intensity)
+        data.append(intensity_list)
+    print(len(data))
+    print(len(wvl_list))
+    data2 = np.array(data)
+    wvl_list = np.array(wvl_list)
+    angles = np.arange(-45, 45 + 1, 5)  # in 5 degree steps
+    angles = np.linspace(-45, 45, N)
+    return (angles, wvl_list, data2)
+class MatplotlibWidget(QMainWindow):
+    def __init__(self):
+        QMainWindow.__init__(self)
+        loadUi("FIS_interface.ui", self)
+        self.setWindowTitle("FIS-GUI")
+        self.pushButton_load_data.clicked.connect(self.load_data)
+        self.pushButton_update_graph.clicked.connect(self.update_graph)
+        self.addToolBar(NavigationToolbar(self.MplWidget.canvas, self))
+        self.lineEdit = gui.setValidator(QtGui.QDoubleValidator())
+        self.lineEdit_a_mum.setValidator(QtGui.QDoubleValidator())
+        self.lineEdit_a_mum.setText(str(1000 / 1800))
+        self.lineEdit_a_mum.textChanged.connect(self.update_graph)
+        self.horizontalSlider_degree_per_mm.valueChanged.connect(self.update_graph)
+        self.lineEdit_n.setValidator(QtGui.QDoubleValidator())
+        self.lineEdit_n.setText(str(1.00))
+        self.lineEdit_n.textChanged.connect(self.update_graph)
+        self.spinBox_m.valueChanged.connect(self.update_graph)
+        self.lineEdit_NA_1.setValidator(QtGui.QDoubleValidator())
+        self.lineEdit_NA_1.setText(str(0.9))
+        self.lineEdit_NA_1.textChanged.connect(self.update_graph)
+        self.lineEdit_NA_2.setValidator(QtGui.QDoubleValidator())
+        self.lineEdit_NA_2.setText(str(1.00))
+        self.lineEdit_NA_2.textChanged.connect(self.update_graph)
+        self.horizontalSlider_degree_per_mm_3.valueChanged.connect(self.slider_a)
+        self.horizontalSlider_degree_per_mm.valueChanged.connect(self.slider_degrees)
+        self.my_data = np.random.rand(6, 10)
+        self.w_data_um = np.linspace(0.9, 1.7)
+        self.actionImport_HR4Pro_data.triggered.connect(self.import_HR4Pro_data)
+        self.actionImport_manual_FIS_scan.triggered.connect(self.import_manual_FIS_scan)
+        self.radioButton_Y_up.toggled.connect(self.update_graph)
+        self.radioButton_position.toggled.connect(self.update_graph)
+        self.radioButton_plotfunction_pcolormesh.toggled.connect(self.update_graph)
+        self.radioButton_overlay_off.clicked.connect(self.update_graph)
+        self.radioButton_overlay_grating.clicked.connect(self.update_graph)
+        self.radioButton_overlay_DBR.clicked.connect(self.update_graph)
+    def import_manual_FIS_scan(self):
+        print('MatplotlibWidget.import_manual_FIS_scan() called.')
+        sample_dir = str(QFileDialog.getExistingDirectory(self, "Select Directory",
+                                                          r"C:\Users\FIS-user\OneDrive\Desktop\Measurements"))
+        print(f"sample_dir: {sample_dir}")
+        basename = self.lineEdit_basename.text()
+        offset2 = int(self.lineEdit_offset2.text())
+        start_index = int(self.lineEdit_start_index.text())
+        end_index = int(self.lineEdit_end_index.text())
+        start_position = float(self.lineEdit_start_position.text())
+        end_position = float(self.lineEdit_end_position.text())
+        print(f'basename: {basename}')
+        print(f'offset2: {offset2}')
+        print(f'start_index: {start_index}')
+        print(f'end_index: {end_index}')
+        print(f'start_position: {start_position}')
+        print(f'end_position: {end_position}')
+        N = end_index - start_index + 1
+        print(f'N: {N}')
+        # angles_deg, wvl_nm, data = import_HR4Pro_data()
+        angles_deg, wvl_nm, data = import_HR4Pro_data_2(datadir=sample_dir, offset1=start_index, offset2=offset2, N=N)
+        self.lineEdit_midpos.setText('0')
+        self.lineEdit_degrees_per_mm.setText('1')
+        QLineEdit.setText()
+        self.my_data = data
+        self.w_data_um = 1e-3 * wvl_nm
+        print(self.w_data_um[0], self.w_data_um[-1])
+        self.Npos = self.my_data.shape[0]
+        self.Nlam = self.my_data.shape[1]
+        self.pos_mm = np.linspace(start_position, end_position, N)
+        self.w_data_um_2D, self.pos_mm_2D = np.meshgrid(self.w_data_um, self.pos_mm)
+        self.update_graph()
+        return
+    def import_HR4Pro_data(self):
+        print('MatplotlibWidget.import_HR4Pro_data() called.')
+        angles_deg, wvl_nm, data = import_HR4Pro_data()
+        self.lineEdit_midpos.setText('0')
+        self.lineEdit_degrees_per_mm.setText('1')
+        self.my_data = data
+        self.w_data_um = 1e-3 * wvl_nm
+        print(self.w_data_um[0], self.w_data_um[-1])
+        self.Npos = self.my_data.shape[0]
+        self.Nlam = self.my_data.shape[1]
+        self.pos_mm = angles_deg  # np.linspace(0, 12, self.Npos)
+        self.w_data_um_2D, self.pos_mm_2D = np.meshgrid(self.w_data_um, self.pos_mm)
+        self.update_graph()
+        return
+    def load_data(self):
+        sample_dir = str(QFileDialog.getExistingDirectory(self, "Select Directory"))
+        print(f"sample_dir: {sample_dir}")
+        file_sample = os.path.join(sample_dir, 'Sample.txt')
+        file_wavelength = os.path.join(sample_dir, 'W.txt')
+        file_log = os.path.join(sample_dir, 'log.txt')
+        print(file_sample)
+        print(file_wavelength)
+        print(file_log)
+        from numpy import genfromtxt
+        self.my_data = genfromtxt(file_sample)  # , delimiter=','
+        self.my_data = np.transpose(self.my_data)
+        self.w_data_um = 1e-3 * genfromtxt(file_wavelength)  # , delimiter=','
+        self.w_data_um = self.w_data_um[
+                         |:512]  # truncating due to bug in W.txt generation, where the wavelengths can get listed multiple times
+        print(f"wavelength data dimensions: {self.w_data_um.shape}")
+        print(f"intensity data dimensions: {self.my_data.shape}")
+        print(self.w_data_um[0], self.w_data_um[-1])
+        self.Npos = self.my_data.shape[0]
+        self.Nlam = self.my_data.shape[1]
+        self.pos_mm = np.linspace(0, 12, self.Npos)
+        self.w_data_um_2D, self.pos_mm_2D = np.meshgrid(self.w_data_um, self.pos_mm)
+        self.update_graph()
+    def slider_a(self, value):
+        self.lineEdit_a_mum.setText(str(value))
+    def slider_degrees(self, value):
+        self.lineEdit_degrees_per_mm.setText(str(value))
+        self.update_graph()
+    def axisChange(self):
+        print('clicked')
+        if self.radioButton_Y_down.isChecked():
+            print('down')
+        else:
+            print('up')
+    def update_graph(self):
+        print('update_graph called.')
+        theta_m_deg = float(self.lineEdit_degrees_per_mm.text()) * (self.pos_mm - float(self.lineEdit_midpos.text()))
+        a_um = float(self.lineEdit_a_mum.text())
+        m_max = self.spinBox_m.value()
+        n = float(self.lineEdit_n.text())
+        NA_1 = float(self.lineEdit_NA_1.text())
+        NA_2 = float(self.lineEdit_NA_2.text())
+        self.MplWidget.canvas.axes.clear()
+        if self.radioButton_position.isChecked():
+            x = self.pos_mm_2D
+            x_1D = self.pos_mm
+            x_label = 'Position (mm)'
+        else:
+            theta_m_deg_2D = float(self.lineEdit_degrees_per_mm.text()) * (
+                        self.pos_mm_2D - float(self.lineEdit_midpos.text()))
+            x = theta_m_deg_2D
+            x_1D = theta_m_deg
+            x_label = 'Angle (degrees)'
+        y = self.w_data_um_2D
+        if self.radioButton_plotfunction_pcolormesh.isChecked():
+            data_img = self.MplWidget.canvas.axes.pcolormesh(x, y, self.my_data)
+        else:
+            x_range = x[1, :]
+            y_range = y[0, :]
+            E = (x_range[-1], x_range[-1], y_range[0], y_range[-1])
+            data_img = self.MplWidget.canvas.axes.imshow(np.transpose(self.my_data), origin='lower', extent=E,
+                                                         aspect='auto') / 100
+        alpha = self.horizontalSlider_degree_per_mm_3.value() / 100
+        if self.radioButton_overlay_grating.isChecked():
+            for m in range(1, m_max + 1):
+                lam_um_1 = GratingLine(theta_m_deg, m=m, NA=NA_1, a_um=a_um, n=n)
+                lam_um_2 = GratingLine(theta_m_deg, m=m, NA=NA_2, a_um=a_um, n=n)
+                lam_um_1_n = GratingLine(-theta_m_deg, m=m, NA=NA_1, a_um=a_um, n=n)
+                lam_um_2_n = GratingLine(-theta_m_deg, m=m, NA=NA_2, a_um=a_um, n=n)
+                self.MplWidget.canvas.axes.plot(x_1D, lam_um_1, color='red', linestyle='-')
+                self.MplWidget.canvas.axes.plot(x_1D, lam_um_2, color='blue', linestyle='-')
+                self.MplWidget.canvas.axes.plot(x_1D, lam_um_1_n, color='red', linestyle='-')
+                self.MplWidget.canvas.axes.plot(x_1D, lam_um_2_n, color='blue', linestyle='-')
+        self.MplWidget.canvas.axes.set_ylim([min(self.w_data_um), max(self.w_data_um)])
+        self.MplWidget.canvas.axes.set_ylabel('Wavelength (um)')
+        self.MplWidget.canvas.axes.set_xlabel(x_label)
+        if self.radioButton_Y_down.isChecked():
+            self.MplWidget.canvas.axes.invert_yaxis()
+        self.MplWidget.canvas.draw()
+def startGUI():
+    app = QApplication([])
+    window = MatplotlibWidget()
+    window.show()
+    app.exec_()
+def testLogFile():
+    sample_dir = r'C:\Users\FIS-user\OneDrive\Desktop\measurement result\IR\20211201_D0R2_PT-2.5_LP-23.5_5-9_pol60_IT15000_Iris35can105111u2000bj40'
+    file_sample = os.path.join(sample_dir, 'Sample.txt')
+    file_wavelength = os.path.join(sample_dir, 'W.txt')
+    file_log = os.path.join(sample_dir, 'log.txt')
+    print(file_sample)
+    print(file_wavelength)
+    print(file_log)
+    parseLogFileIR(file_log)
+def pcolormeshCentered(X, Y, Z):
+    return
+def plotTest():
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LogNorm
+    x = [-5, -1, -3, 1, -5]
+    y = [-10, -9, -3, 0, 5, 9, 10]
+    Y, X = np.meshgrid(y, x)
+    Z = np.random.rand(len(x), len(y))
+    Z[0, -2] = 0
+    Z[-1, -1] = 1
+    plt.pcolormesh(X, Y, Z)
+    plt.colorbar()
+    plt.title('pcolormesh')
+    plt.show()
+    plt.figure()
+    plt.imshow(np.transpose(Z), origin='lower')
+    plt.title("origin='lower'")
+    plt.figure()
+    plt.imshow(np.transpose(Z), origin='lower', extent=E)
+    plt.figure()
+    plt.imshow(np.transpose(Z), origin='lower', extent=E)
+    plt.gca().invert_yaxis()
+    return
+if __name__ == "__main__":
+    startGUI()
